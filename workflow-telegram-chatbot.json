@@ -1,0 +1,442 @@
+{
+  "name": "ftr_projeto_temperatura",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -992,
+        -304
+      ],
+      "id": "d80860ea-6506-4870-842b-1ebceb4ccb00",
+      "name": "Telegram Trigger",
+      "webhookId": "41e6ee0b-2146-44fe-ab7f-d6ce692aa4f6",
+      "credentials": {
+        "telegramApi": {
+          "id": "yf5hAfe7EHytbrhL",
+          "name": "ClimaTempo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Extraia apenas a cidade e a unidade federativa se houver  da frase abaixo:\n\nFrase:  {{ $json.message.text }}\n\nretorne um objeto  JSON contendo  cidade e UF.\nremova  qualquer markdown, e normalize a acentuação e tudo e minúsculo. preciso  do objeto puro.\n",
+        "options": {
+          "systemMessage": "={{ $('Telegram Trigger').item.json.message.chat.id }}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -688,
+        -304
+      ],
+      "id": "af20b361-9114-47fb-9837-60b7066f9c08",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -656,
+        0
+      ],
+      "id": "9090248d-fc0f-4b11-8001-d7d3b5942319",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "wSUVVKP1BcgInhTB",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "51e37a64-1a0b-4d2b-9bca-0e7d50841775",
+              "name": "queue",
+              "value": "={{ \n$json.output.parseJson()\n}}",
+              "type": "object"
+            },
+            {
+              "id": "04219595-de28-494a-8602-d8b12649493f",
+              "name": "message.from.id",
+              "value": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -336,
+        -304
+      ],
+      "id": "e3734170-6f75-414e-a10b-49d08e6cc502",
+      "name": "Edit Fields",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "cityName": "={{ $json.queue.cidade }},{{ $json.queue.uf }}-Brasil",
+        "language": "br"
+      },
+      "type": "n8n-nodes-base.openWeatherMap",
+      "typeVersion": 1,
+      "position": [
+        176,
+        -432
+      ],
+      "id": "2209649d-3aee-44f3-90e9-e3c0206c5029",
+      "name": "OpenWeatherMap",
+      "alwaysOutputData": true,
+      "credentials": {
+        "openWeatherMapApi": {
+          "id": "N4G349iHjvIN5UGt",
+          "name": "OpenWeatherMap account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "58e6cf7b-82cd-42a6-8b29-f56f398dafc8",
+              "leftValue": "={{ $json.main.temp }}",
+              "rightValue": "",
+              "operator": {
+                "type": "number",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": "=",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        -432
+      ],
+      "id": "22a69015-1130-487c-ae57-83ca0d624afb",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "= Cidade não encontrada. Use o formato Cidade,UF.  (ex.: Florianópolis, SC)",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        192,
+        -128
+      ],
+      "id": "b672e547-b094-4b34-88f3-de58a54e351d",
+      "name": "Send a text message1",
+      "webhookId": "40e7024f-4a09-418e-a2da-f031cdf8d9a0",
+      "credentials": {
+        "telegramApi": {
+          "id": "yf5hAfe7EHytbrhL",
+          "name": "ClimaTempo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "=A temperatura em  {{ $('Cidade,uf em branco').item.json.queue.cidade }} é de {{ $('OpenWeatherMap').item.json.main.temp.toFixed(0) }}º C",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        800,
+        -496
+      ],
+      "id": "0cc1a571-bd93-4e8b-ba20-434bb2ef6311",
+      "name": "Send a text message2",
+      "webhookId": "f5d19517-7066-4367-a1a2-5187ff1a6057",
+      "credentials": {
+        "telegramApi": {
+          "id": "yf5hAfe7EHytbrhL",
+          "name": "ClimaTempo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "Cidade não encontrada. Use o formato Cidade,UF.  (ex.: Florianópolis, SC)",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        800,
+        -256
+      ],
+      "id": "9ee0e610-5908-4975-9b06-f1bb4d760688",
+      "name": "Send a text message4",
+      "webhookId": "40e7024f-4a09-418e-a2da-f031cdf8d9a0",
+      "credentials": {
+        "telegramApi": {
+          "id": "yf5hAfe7EHytbrhL",
+          "name": "ClimaTempo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ec6b144f-8a07-4772-bc6c-0e2bfa4a2188",
+              "leftValue": "={{ $json.queue.cidade }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "bf5effd8-6374-4e42-93d8-91e5b9e45116",
+              "leftValue": "={{ $json.queue.uf }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -80,
+        -368
+      ],
+      "id": "8075296f-c5b9-474b-8c5f-0b9dae077f8b",
+      "name": "Cidade,uf em branco"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "= Cidade não encontrada. Use o formato Cidade,UF.  (ex.: Florianópolis, SC)",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -96,
+        48
+      ],
+      "id": "f1f72aba-e436-46b9-b848-1d78f3953735",
+      "name": "Send a text message",
+      "webhookId": "40e7024f-4a09-418e-a2da-f031cdf8d9a0",
+      "credentials": {
+        "telegramApi": {
+          "id": "yf5hAfe7EHytbrhL",
+          "name": "ClimaTempo"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Telegram Trigger": [
+      {
+        "json": {
+          "update_id": 328949222,
+          "message": {
+            "message_id": 122,
+            "from": {
+              "id": 5257358203,
+              "is_bot": false,
+              "first_name": "Fernando",
+              "last_name": "Melo",
+              "language_code": "pt-br"
+            },
+            "chat": {
+              "id": 5257358203,
+              "first_name": "Fernando",
+              "last_name": "Melo",
+              "type": "private"
+            },
+            "date": 1771450164,
+            "text": "Russia, kn"
+          }
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ],
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Cidade,uf em branco",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenWeatherMap": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message1": {
+      "main": [
+        []
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a text message2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cidade,uf em branco": {
+      "main": [
+        [
+          {
+            "node": "OpenWeatherMap",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "a599f110-be1f-4ae9-8169-dc3ece64a7ab",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "745b4bdbc3e864d0a308ebf70c7893c252e81767edde555370628ed2609c1aa7"
+  },
+  "id": "OEcIs6_nTHuq65lNwcI2L",
+  "tags": []
+}
